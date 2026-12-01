@@ -29,8 +29,9 @@ type DayGroup = CategoryDisplay['dayGroups'][number];
 type Cell = { item: FoodItem; dayGroup?: DayGroup };
 type Row =
   | { type: 'cat'; key: string; name: string }
-  | { type: 'sub'; key: string; name: string }
-  | { type: 'dates'; key: string; catId: string; dates: { date: string; label: string }[]; selected: string }
+  | { type: 'sub'; key: string; name: string; catId?: string; date?: string }
+  | { type: 'day'; key: string; catId: string; date: string; label: string }
+  | { type: 'dates'; key: string; catId: string; dates: { date: string; label: string }[] }
   | { type: 'pair'; key: string; cells: Cell[] }
   | { type: 'empty'; key: string; text: string };
 type DatesRow = Extract<Row, { type: 'dates' }>;
@@ -48,6 +49,7 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
   const [skipAllergens] = useSkipAllergens();
   const selectedCategory = categoryId;
   const searching = query.trim().length > 0;
+  // the day you are reading in each day-wise category (follows the scrolling; tapping a day chip jumps there)
   const [dateByCat, setDateByCat] = useState<Record<string, string>>({});
   const [refreshing, setRefreshing] = useState(false);
 
@@ -82,11 +84,12 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
       const subs = resolveSubCategoriesForDisplay(category, categories, map);
       const listing = category.listingType ?? meta.listingType ?? 'flat';
 
+      // Day-wise lists show EVERY open day one after another (each later day under its own day heading), so scrolling down simply
+      // carries on into the next day; the day chips above mark the day you are reading and jump to a day when tapped.
       const dateChips = (catId: string, dates: { date: string; label: string }[]) => {
-        const selected = dateByCat[catId] && dates.some((d) => d.date === dateByCat[catId]) ? dateByCat[catId] : dates[0]?.date;
-        out.push({ type: 'dates', key: `dates-${catId}`, catId, dates, selected });
-        return selected;
+        out.push({ type: 'dates', key: `dates-${catId}`, catId, dates });
       };
+      const dayHeading = (catId: string, date: string, label: string) => out.push({ type: 'day', key: `day-${catId}-${date}`, catId, date, label });
 
       if (listing === 'flat') {
         if (categoryHasDisplayItems(category)) pairs(category.foodItems.map((item) => ({ item })), `f-${meta._id}`);
@@ -97,38 +100,60 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
             pairs(sub.foodItems.map((item) => ({ item })), `f-${sub._id}`);
           } else if (sub.dayGroups.length) {
             out.push({ type: 'sub', key: `sub-${sub._id}`, name: sub.name });
-            const sel = dateChips(sub._id, sub.dayGroups.map((g) => ({ date: g.date, label: g.displayName })));
-            const g = sub.dayGroups.find((x) => x.date === sel);
-            if (g) pairs(g.foodItems.map((item) => ({ item, dayGroup: g })), `d-${sub._id}-${sel}`);
+            const groups = sub.dayGroups.filter((g) => g.foodItems.length);
+            dateChips(sub._id, groups.map((g) => ({ date: g.date, label: g.displayName })));
+            for (const g of groups) {
+              if (g !== groups[0]) dayHeading(sub._id, g.date, g.displayName);
+              pairs(g.foodItems.map((item) => ({ item, dayGroup: g })), `d-${sub._id}-${g.date}`);
+            }
           }
         }
       } else if (subs.length > 0) {
-        const dates = collectSortedDatesForDayWiseParentWithSubs({ ...category, subCategories: subs });
-        if (!dates.length) continue;
-        const sel = dateChips(meta._id, dates.map((d) => ({ date: d, label: category.dayGroups.find((g) => g.date === d)?.displayName || dayOf(d)?.formattedDate || d })));
-        const parentDg = category.dayGroups.find((g) => g.date === sel);
-        if (parentDg) {
-          const inSub = new Set<string>();
-          for (const sub of subs) for (const it of getItemsForSubOnDate(sub, sel, availableDates, parentDg.foodItems)) inSub.add(normalizeItemId(it._id));
-          const parentOnly = parentDg.foodItems.filter((it) => !inSub.has(normalizeItemId(it._id)) && !itemTaggedToAnySub(it, subs));
-          if (parentOnly.length) pairs(parentOnly.map((item) => ({ item, dayGroup: parentDg })), `p-${meta._id}-${sel}`);
-        }
-        for (const sub of subs) {
-          const items = getItemsForSubOnDate(sub, sel, availableDates, parentDg?.foodItems);
-          if (!items.length) continue;
-          const dg: DayGroup = sub.dayGroups?.find((g) => g.date === sel) ?? { date: sel, displayName: dayOf(sel)?.formattedDate || sel, formattedDate: dayOf(sel)?.formattedDate || sel, day: parentDg?.day, foodItems: items };
-          out.push({ type: 'sub', key: `sub-${sub._id}-${sel}`, name: sub.name });
-          pairs(items.map((item) => ({ item, dayGroup: dg })), `s-${sub._id}-${sel}`);
+        const allDates = collectSortedDatesForDayWiseParentWithSubs({ ...category, subCategories: subs });
+        const labelOf = (d: string) => category.dayGroups.find((g) => g.date === d)?.displayName || dayOf(d)?.formattedDate || d;
+        // what each day holds: dishes of the category itself, then each sub-category's dishes (days with nothing are left out)
+        const days = allDates
+          .map((sel) => {
+            const parentDg = category.dayGroups.find((g) => g.date === sel);
+            let parentOnly: FoodItem[] = [];
+            if (parentDg) {
+              const inSub = new Set<string>();
+              for (const sub of subs) for (const it of getItemsForSubOnDate(sub, sel, availableDates, parentDg.foodItems)) inSub.add(normalizeItemId(it._id));
+              parentOnly = parentDg.foodItems.filter((it) => !inSub.has(normalizeItemId(it._id)) && !itemTaggedToAnySub(it, subs));
+            }
+            const subItems = subs
+              .map((sub) => {
+                const items = getItemsForSubOnDate(sub, sel, availableDates, parentDg?.foodItems);
+                const dg: DayGroup = sub.dayGroups?.find((g) => g.date === sel) ?? { date: sel, displayName: dayOf(sel)?.formattedDate || sel, formattedDate: dayOf(sel)?.formattedDate || sel, day: parentDg?.day, foodItems: items };
+                return { sub, items, dg };
+              })
+              .filter((x) => x.items.length);
+            return { sel, parentDg, parentOnly, subItems };
+          })
+          .filter((d) => d.parentOnly.length || d.subItems.length);
+        if (!days.length) continue;
+        dateChips(meta._id, days.map((d) => ({ date: d.sel, label: labelOf(d.sel) })));
+        for (const { sel, parentDg, parentOnly, subItems } of days) {
+          if (sel !== days[0].sel) dayHeading(meta._id, sel, labelOf(sel));
+          if (parentDg && parentOnly.length) pairs(parentOnly.map((item) => ({ item, dayGroup: parentDg })), `p-${meta._id}-${sel}`);
+          for (const { sub, items, dg } of subItems) {
+            out.push({ type: 'sub', key: `sub-${sub._id}-${sel}`, name: sub.name, catId: meta._id, date: sel });
+            pairs(items.map((item) => ({ item, dayGroup: dg })), `s-${sub._id}-${sel}`);
+          }
         }
       } else if (category.dayGroups.length) {
-        const sel = dateChips(meta._id, category.dayGroups.map((g) => ({ date: g.date, label: g.displayName })));
-        const g = category.dayGroups.find((x) => x.date === sel);
-        if (g) pairs(g.foodItems.map((item) => ({ item, dayGroup: g })), `d-${meta._id}-${sel}`);
+        const groups = category.dayGroups.filter((g) => g.foodItems.length);
+        if (!groups.length) continue;
+        dateChips(meta._id, groups.map((g) => ({ date: g.date, label: g.displayName })));
+        for (const g of groups) {
+          if (g !== groups[0]) dayHeading(meta._id, g.date, g.displayName);
+          pairs(g.foodItems.map((item) => ({ item, dayGroup: g })), `d-${meta._id}-${g.date}`);
+        }
       }
     }
     if (out.length === 0) out.push({ type: 'empty', key: 'empty', text: vegOnly ? 'No vegetarian items right now' : 'Nothing on the menu right now' });
     return out;
-  }, [sections, categories, map, availableDates, dateByCat, vegOnly, searching, query, categoryId]);
+  }, [sections, categories, map, availableDates, vegOnly, searching, query, categoryId]);
 
   // ---- the day chips stay pinned while you scroll through the dishes they apply to ----
   // For every row: the day chips that govern it (the nearest "dates" row above it in the same category), or null.
@@ -143,6 +168,22 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
     });
     return out;
   }, [rows]);
+  // For every row: the day heading it sits under (within its day chips' section), or null.
+  const dayFor = useMemo(() => {
+    const out: Array<{ catId: string; date: string } | null> = [];
+    let cur: { catId: string; date: string } | null = null;
+    rows.forEach((r) => {
+      if (r.type === 'cat') cur = null;
+      // (the first day has no heading of its own: the day chips right above it name it)
+      else if (r.type === 'dates') cur = r.dates[0] ? { catId: r.catId, date: r.dates[0].date } : null;
+      else if (r.type === 'day') cur = { catId: r.catId, date: r.date };
+      out.push(cur);
+    });
+    return out;
+  }, [rows]);
+  const dayForRef = useRef(dayFor);
+  dayForRef.current = dayFor;
+  const dayLockUntil = useRef(0); // after tapping a day chip the marked day stays put while the list scrolls there
   const datesForRef = useRef(datesFor);
   datesForRef.current = datesFor;
   const [stickyKey, setStickyKey] = useState<string | null>(null);
@@ -156,7 +197,19 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
   stickyKeyRef.current = stickyKey;
 
   // ---- sub-category tabs: always on top of a category that has sub-categories; the one you are reading is marked, tapping one scrolls there ----
-  const subRows = useMemo(() => rows.flatMap((r, index) => (r.type === 'sub' ? [{ key: r.key, name: r.name, index }] : [])), [rows]);
+  // (in a day-wise category every day repeats its sub-categories: the tabs are those of the day you are reading)
+  const subRows = useMemo(
+    () =>
+      rows.flatMap((r, index) => {
+        if (r.type !== 'sub') return [];
+        if (r.catId && r.date) {
+          const firstDay = (rows.find((x) => x.type === 'dates' && x.catId === r.catId) as DatesRow | undefined)?.dates[0]?.date;
+          if (r.date !== (dateByCat[r.catId] ?? firstDay)) return [];
+        }
+        return [{ key: r.key, name: r.name, index }];
+      }),
+    [rows, dateByCat]
+  );
   const showSubTabs = !searching && Boolean(categoryId) && subRows.length >= 2;
   const [activeSub, setActiveSub] = useState<string | null>(null);
   const subTabsRef = useRef<ScrollView>(null);
@@ -220,6 +273,9 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
       return setStickyKey(null);
     }
     const top = Math.min(...idx);
+    // the day being read: the day heading the top row sits under (the day chips mark it)
+    const day = dayForRef.current[top];
+    if (day && Date.now() > dayLockUntil.current) setDateByCat((p) => (p[day.catId] === day.date ? p : { ...p, [day.catId]: day.date }));
     if (showSubTabsRef.current) {
       // the sub-category being read: the last heading at or above the top row (the first one while still above them all)
       const list = subRowsRef.current;
@@ -248,18 +304,26 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
     measurePin.current();
   });
 
-  // Choosing another day while the day chips are pinned (you are part-way down the list) starts that day's dishes from the top.
+  // Tapping a day chip scrolls to that day's heading, just below the pinned day chips (they are always showing once you are there).
   const pickDate = (catId: string, date: string) => {
     tap();
-    const pinned = stickyKeyRef.current !== null && rowsRef.current.some((r) => r.type === 'dates' && r.key === stickyKeyRef.current && r.catId === catId);
     setDateByCat((p) => ({ ...p, [catId]: date }));
-    if (!pinned) return;
-    const index = rowsRef.current.findIndex((r) => r.type === 'dates' && r.catId === catId);
+    const all = rowsRef.current;
+    const chips = all.findIndex((r) => r.type === 'dates' && r.catId === catId);
+    const first = (all[chips] as DatesRow | undefined)?.dates[0]?.date;
+    // the first day: back to the day chips themselves; any other day: its heading
+    const index = date === first ? chips : all.findIndex((r) => r.type === 'day' && r.catId === catId && r.date === date);
     if (index < 0) return;
-    requestAnimationFrame(() => { pendingOffset.current = barHeight.current; listRef.current?.scrollToIndex({ index, viewOffset: barHeight.current, animated: false }); });
+    dayLockUntil.current = Date.now() + 900;
+    const offset = date === first ? 0 : barHeight.current;
+    pendingOffset.current = offset;
+    listRef.current?.scrollToIndex({ index, viewOffset: offset, animated: true });
   };
 
   const viewConfig = useRef({ itemVisiblePercentThreshold: 10 });
+  const selectedOf = (row: DatesRow) => (dateByCat[row.catId] && row.dates.some((d) => d.date === dateByCat[row.catId]) ? dateByCat[row.catId] : row.dates[0]?.date);
+  const pinnedChipsRef = useRef<ScrollView>(null);
+  const pinnedChipX = useRef(new Map<string, { x: number }>());
   const stickyRow = useMemo(() => (stickyKey ? (rows.find((r) => r.type === 'dates' && r.key === stickyKey) as DatesRow | undefined) ?? null : null), [rows, stickyKey]);
   const listExtra = useMemo(() => ({ cart, stickyKey, dateByCat, query }), [cart, stickyKey, dateByCat, query]);
 
@@ -276,13 +340,19 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
   // The pinned day chips are an overlay on top of the list, NOT a row of it: a row would change the list's height the moment it
   // appears and push every dish down (the jump you saw at the start of a scroll). It is laid out exactly like the real chip row,
   // so when the real row slides under it nothing seems to change.
+  const pinnedSelected = stickyRow ? selectedOf(stickyRow) : null;
+  // keep the marked day chip in view in the pinned row as the days go by
+  useEffect(() => {
+    const at = pinnedSelected ? pinnedChipX.current.get(pinnedSelected) : null;
+    if (at) pinnedChipsRef.current?.scrollTo({ x: Math.max(0, at.x - 40), animated: true });
+  }, [pinnedSelected]);
   const pinnedBar = stickyRow ? (
     <View pointerEvents="box-none" onLayout={(e) => { barHeight.current = e.nativeEvent.layout.height; }} style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: C.bg }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: S.xl, gap: S.sm, paddingBottom: S.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={pinnedChipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: S.xl, gap: S.sm, paddingBottom: S.md }} keyboardShouldPersistTaps="handled">
         {stickyRow.dates.map((d) => {
-          const on = d.date === stickyRow.selected;
+          const on = d.date === pinnedSelected;
           return (
-            <Pressable key={d.date} onPress={() => pickDate(stickyRow.catId, d.date)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Delivery day ${d.label}`} style={{ height: 42, paddingHorizontal: 18, borderRadius: R.pill, justifyContent: 'center', backgroundColor: on ? C.ink : C.white, borderWidth: StyleSheet.hairlineWidth, borderColor: on ? C.ink : C.line }}>
+            <Pressable key={d.date} onLayout={(e) => pinnedChipX.current.set(d.date, { x: e.nativeEvent.layout.x })} onPress={() => pickDate(stickyRow.catId, d.date)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Delivery day ${d.label}`} style={{ height: 42, paddingHorizontal: 18, borderRadius: R.pill, justifyContent: 'center', backgroundColor: on ? C.ink : C.white, borderWidth: StyleSheet.hairlineWidth, borderColor: on ? C.ink : C.line }}>
               <Text weight="semibold" size={14} color={on ? C.ivory : C.body}>{d.label}</Text>
             </Pressable>
           );
@@ -306,12 +376,19 @@ export default function MenuBrowser({ categoryId = '', query = '', header = null
             <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.gold, opacity: 0.6 }} />
           </View>
         );
+      case 'day':
+        return (
+          <View style={{ paddingHorizontal: S.xl, paddingTop: S.lg, paddingBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+            <Text weight="bold" size={18}>{row.label}</Text>
+            <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.line }} />
+          </View>
+        );
       case 'dates':
         return (
           <View ref={(v) => { datesViews.current.set(row.key, v); }} collapsable={false}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: S.xl, gap: S.sm, paddingBottom: S.md }}>
             {row.dates.map((d) => {
-              const on = d.date === row.selected;
+              const on = d.date === selectedOf(row);
               return (
                 <Pressable key={d.date} onPress={() => pickDate(row.catId, d.date)} style={{ height: 42, paddingHorizontal: 18, borderRadius: R.pill, justifyContent: 'center', backgroundColor: on ? C.ink : C.white, borderWidth: StyleSheet.hairlineWidth, borderColor: on ? C.ink : C.line }}>
                   <Text weight="semibold" size={14} color={on ? C.ivory : C.body}>{d.label}</Text>
