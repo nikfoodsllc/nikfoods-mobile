@@ -1,10 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CartLine from '@/components/CartLine';
 import DeliveryBar from '@/components/DeliveryBar';
+import ItemSheet from '@/components/ItemSheet';
+import DayMinimumCard, { dayNote } from '@/components/DayMinimumCard';
 import EmptyCart from '@/components/EmptyCart';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Divider, Text } from '@/components/ui';
@@ -13,7 +15,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/hooks/useApiClient';
 import * as localCart from '@/lib/localStorageCart';
 import { useCart } from '@/contexts/CartContext';
-import { DEFAULT_MIN_CART_VALUE, getCheckoutMessage } from '@/lib/cartLogic';
+import { calculateDayTotal, DEFAULT_MIN_CART_VALUE, getCheckoutMessage } from '@/lib/cartLogic';
+import { DayType } from '@/types/cart';
+import { LocalCartItem } from '@/types/localCart';
 import { hasAmount, taxesAndFeesOf, TAXES_FEES_TEXT, TAXES_FEES_TOOLTIP } from '@/lib/orderTotalsDisplay';
 import ActionBar, { ACTION_BAR_SPACE } from '@/components/ActionBar';
 import { useScrollToTopOnTab } from '@/lib/tabScroll';
@@ -27,6 +31,11 @@ export default function CartScreen() {
   const toast = useToast();
   const { user } = useAuth();
   const { cart, isLoading, updateCartItem, removeCartItem, selectedAddressId, selectedZipcode, zipcodeConfig, refreshCart } = useCart();
+  // cart "Edit": the line being changed (its day and the stored line, so its options start as chosen)
+  const [editing, setEditing] = useState<{ day: DayType; line: LocalCartItem } | null>(null);
+  const minValue = zipcodeConfig?.minCartValue && zipcodeConfig.minCartValue > 0 ? zipcodeConfig.minCartValue : DEFAULT_MIN_CART_VALUE;
+  // what each day says about the minimum and where it is really delivered (the same calculation checkout and orders use)
+  const notes = useMemo(() => (cart ? cart.days.map((d) => dayNote(cart.days, d, minValue)) : []), [cart, minValue]);
 
   const hasItems = Boolean(cart && cart.days.some((d) => d.items.length > 0));
   const { authenticatedFetch } = useApiClient();
@@ -89,7 +98,7 @@ export default function CartScreen() {
   const canCheckout = Boolean(cart.canCheckout && hasAddress);
   // when a day already says what is missing ("Add $15.00 worth of items"), the same words are not repeated at the bottom
   const needsMore = cart.days.some((d) => /min/i.test(d.deliveryMessage?.message ?? '')) || /minimum/i.test(message);
-  const dayExplains = cart.days.some((d) => d.deliveryMessage && d.deliveryMessage.type !== 'success');
+  const dayExplains = notes.some((n) => n?.showBar) || cart.days.some((d) => d.deliveryMessage && d.deliveryMessage.type !== 'success');
   const confirmRemove = (id: string, name: string) =>
     Alert.alert('Remove from cart?', name, [
       { text: 'Cancel', style: 'cancel' },
@@ -110,15 +119,20 @@ export default function CartScreen() {
         <Text weight="display" size={44}>Cart</Text>
         <DeliveryBar />
 
-        {cart.days.map((day) => (
+        {cart.days.map((day, dayIndex) => (
           <Card key={day._id}>
-            <Text weight="bold" size={17}>{(day.formattedDate ?? '').replace(/, \d{4}$/, '')}</Text>
-            {day.deliveryMessage && (
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: S.md }}>
+              <Text weight="bold" size={17} style={{ flex: 1 }}>{(day.formattedDate ?? '').replace(/, \d{4}$/, '')}</Text>
+              <Text weight="bold" size={16} color={C.brandDark}>${calculateDayTotal(day.items).toFixed(2)}</Text>
+            </View>
+            {notes[dayIndex] ? (
+              <DayMinimumCard note={notes[dayIndex]!} />
+            ) : hasAddress && day.deliveryMessage && day.deliveryMessage.type === 'success' ? (
               <View style={{ marginTop: S.sm, padding: S.md, borderRadius: R.md, backgroundColor: day.deliveryMessage.type === 'success' ? C.greenBg : day.deliveryMessage.type === 'warning' ? C.amberBg : C.redBg, flexDirection: 'row', gap: S.sm }}>
                 <Ionicons name={day.deliveryMessage.type === 'success' ? 'checkmark-circle' : 'alert-circle'} size={18} color={day.deliveryMessage.type === 'success' ? C.green : day.deliveryMessage.type === 'warning' ? '#B45309' : C.red} style={{ marginTop: 1 }} />
                 <Text size={13} color={C.body} style={{ flex: 1 }}>{day.deliveryMessage.message}</Text>
               </View>
-            )}
+            ) : null}
             {day.items.map((item, i) => (
               <View key={item._id}>
                 {i > 0 && <Divider />}
@@ -127,6 +141,10 @@ export default function CartScreen() {
                   onPlus={() => void updateCartItem({ cartItemId: item._id, quantity: item.quantity + 1 })}
                   onMinus={() => (item.quantity <= 1 ? void removeCartItem(item._id) : void updateCartItem({ cartItemId: item._id, quantity: item.quantity - 1 }))}
                   onRemove={() => confirmRemove(item._id, item.foodItem.name)}
+                  onEdit={() => {
+                    const line = localCart.getCart().days[day.day as DayType]?.items[item._id];
+                    if (line) setEditing({ day: day.day as DayType, line });
+                  }}
                 />
               </View>
             ))}
@@ -177,6 +195,18 @@ export default function CartScreen() {
           <Button label={`Checkout  ·  $${cart.totalAmount.toFixed(2)}`} onPress={go} />
         )}
       </ActionBar>
+      {editing && (
+        <ItemSheet
+          item={editing.line.foodItem}
+          editLine={editing.line}
+          onClose={() => setEditing(null)}
+          onAdd={(food, customizations) => {
+            localCart.replaceLine(editing.day, editing.line.lineId, food, customizations);
+            setEditing(null);
+            void refreshCart();
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
