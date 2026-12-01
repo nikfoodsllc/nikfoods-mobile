@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { C, R, S } from '@/constants/theme';
@@ -26,7 +26,12 @@ export function comboLines(item: CartItem): string[] {
   return lines;
 }
 
-export default function CartLine({ item, onMinus, onPlus, onRemove }: { item: CartItem; onMinus: () => void; onPlus: () => void; onRemove: () => void }) {
+export default function CartLine({ item, onMinus, onPlus, onRemove, onEdit }: { item: CartItem; onMinus: () => void; onPlus: () => void; onRemove: () => void; onEdit?: () => void }) {
+  const f = item.foodItem;
+  // something to change besides the quantity (same rule as the website's cart)
+  // small phones (iPhone SE, 375 wide): just the pencil, so quantity, Edit and price stay on one row
+  const narrow = useWindowDimensions().width < 390;
+  const canEdit = Boolean(onEdit && (f.hasCombo || (f.portions && f.portions.length > 1) || f.hasSpiceLevel || f.isEcoFriendlyContainer || f.allowInstructions));
   const tags = [
     item.selectedPortion ? item.selectedPortion : null,
     item.selectedSpiceLevel ? formatSpiceLevel(String(item.selectedSpiceLevel)) : null,
@@ -70,7 +75,21 @@ export default function CartLine({ item, onMinus, onPlus, onRemove }: { item: Ca
         ))}
         {!!item.notes && <Text size={12} color={C.muted} style={{ marginTop: 2, fontStyle: 'italic' }}>Instructions: {item.notes}</Text>}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.sm }}>
-          <Stepper compact value={item.quantity} onMinus={onMinus} onPlus={onPlus} plusDisabled={left !== null && left <= 0} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
+            <Stepper compact value={item.quantity} onMinus={onMinus} onPlus={onPlus} plusDisabled={left !== null && left <= 0} />
+            {canEdit && (
+              <Pressable
+                onPress={() => { tap(); onEdit?.(); }}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${f.name}`}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 34, minWidth: 34, paddingHorizontal: narrow ? 0 : 12, borderRadius: R.pill, borderWidth: 1, borderColor: '#E4D6BC', backgroundColor: '#FFFEFB' }}
+              >
+                <Ionicons name="pencil" size={14} color="#6B4A12" />
+                {!narrow && <Text weight="semibold" size={14} color="#6B4A12">Edit</Text>}
+              </Pressable>
+            )}
+          </View>
           <Text weight="bold" size={16}>${item.totalPrice.toFixed(2)}</Text>
         </View>
       </View>

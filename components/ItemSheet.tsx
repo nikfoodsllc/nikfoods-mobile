@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { C, R, S } from '@/constants/theme';
 import { Button, Text, VegDot, tap } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { FoodItem, ComboSection } from '@/types/food';
 import { SpiceLevel } from '@/types/cart';
-import { CartCustomizations } from '@/types/localCart';
+import { CartCustomizations, LocalCartItem } from '@/types/localCart';
 import { formatSpiceLevel, normalizeSpiceLevelKey } from '@/utils/formatters';
 import { comboNeedsOverallSpice, getSectionSpice, optionsMissingSpice, pickedSpiceOptions, pruneComboSpice, sectionOwnsSpice, sectionsMissingSpice, withOptionSpice, withSectionSpice } from '@/lib/comboSpice';
 import { comboItemQuantity } from '@/lib/comboQuantity';
@@ -23,6 +23,8 @@ const SPICE_DOTS: Record<string, number> = {
   mild: 1, 'mild (kid friendly)': 1, normal: 2, medium: 3, 'medium spice': 3, 'semi-spicy': 4, 'semi spicy': 4, spicy: 4, 'super-spicy': 5, 'super spicy': 5, 'extra spicy': 5, hot: 5,
 };
 const DOT_COLORS = ['#22c55e', '#84cc16', '#eab308', '#f97316', '#ef4444'];
+/** the eco container box's greens (the website's) */
+const ECO = { dark: '#2E7D32', border: '#A5D6A7', bg: '#F4FBF4', bgOn: '#E8F5E9', badge: '#C8E6C9', text: '#1B5E20' };
 
 /** The website's rule for which combo options start selected. */
 export function comboDefaults(item: FoodItem): Record<string, string[]> {
@@ -104,6 +106,7 @@ export default function ItemSheet({
   onAdd,
   closedLabel,
   withQuantity = false,
+  editLine,
 }: {
   item: FoodItem | null;
   onClose: () => void;
@@ -113,6 +116,8 @@ export default function ItemSheet({
   closedLabel?: string;
   /** show the quantity stepper (the dish goes straight to its delivery day); without it the days and quantities are chosen next */
   withQuantity?: boolean;
+  /** cart "Edit": start from this cart line's choices; the button saves them onto the line (its quantity and day stay) */
+  editLine?: LocalCartItem;
 }) {
   const toast = useToast();
   const [portion, setPortion] = useState(0);
@@ -136,12 +141,22 @@ export default function ItemSheet({
     setQty(1);
     setInstructions('');
     sectionY.current = {};
+    if (editLine) {
+      // editing a cart line: everything starts as the customer chose it
+      const idx = editLine.selectedPortion && item.portions?.length ? item.portions.indexOf(editLine.selectedPortion) : 0;
+      setPortion(idx >= 0 ? idx : 0);
+      setSpice(item.hasSpiceLevel && editLine.selectedSpiceLevel ? String(editLine.selectedSpiceLevel) : '');
+      setEco(Boolean(editLine.isEcoFriendlyContainer));
+      setCombo(editLine.comboSelections ?? comboDefaults(item));
+      setInstructions(editLine.notes ?? '');
+      return;
+    }
     setPortion(0);
     setSpice('');
     // with the Eco containers switch on, a dish that offers an eco container starts with it ticked (the customer can untick it)
     setEco(getEcoPreselect() && Boolean(item.isEcoFriendlyContainer));
     setCombo(comboDefaults(item));
-  }, [item]);
+  }, [item, editLine]);
 
   const price = useMemo(() => {
     if (!item) return 0;
@@ -218,14 +233,15 @@ export default function ItemSheet({
       ecoContainerCharge: eco ? item.ecoContainerCharge : undefined,
       comboSelections: pruneComboSpice(item, combo),
       notes: item.allowInstructions ? cleanItemInstructions(instructions) : undefined,
-    }, withQuantity ? qty : 1);
+    }, editLine ? editLine.quantity : withQuantity ? qty : 1);
   };
 
   // an item with an order limit: how many more of this size the cart can take
   const stockLeft = stockLeftFor(item, item.portions?.[portion]);
-  const soldOut = item.soldOut === true || (stockLeft !== null && stockLeft <= 0);
+  // (editing a cart line: its own units are already counted in the stock, so only a sold-out item blocks the save)
+  const soldOut = item.soldOut === true || (!editLine && stockLeft !== null && stockLeft <= 0);
   const maxQty = stockLeft !== null ? Math.max(1, Math.min(20, stockLeft)) : 20;
-  const total = price * (withQuantity ? qty : 1);
+  const total = price * (editLine ? editLine.quantity : withQuantity ? qty : 1);
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
     {/* the insets come from the app's root: a Modal is a separate window and cannot measure them itself */}
@@ -365,16 +381,28 @@ export default function ItemSheet({
         </View>
       )}
       {item.isEcoFriendlyContainer && (
-        <View style={{ marginTop: S.xl }}>
-          <Row selected={eco} multi onPress={() => setEco((v) => !v)} right={item.ecoContainerCharge ? <Text weight="semibold" size={15} color={C.brandDark}>+${item.ecoContainerCharge.toFixed(2)}</Text> : undefined}>
-            <Text weight="medium" size={15}>Eco-friendly container</Text>
-          </Row>
-        </View>
+        // a clear green box (same as the website): recycle badge, name, price and a tick
+        <Pressable
+          onPress={() => { tap(); setEco((v) => !v); }}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: eco }}
+          accessibilityLabel={`Eco-friendly container${item.ecoContainerCharge ? `, plus $${item.ecoContainerCharge.toFixed(2)}` : ''}`}
+          style={{ marginTop: S.xl, flexDirection: 'row', alignItems: 'center', gap: S.md, padding: 14, borderRadius: 16, borderWidth: 2, borderColor: eco ? ECO.dark : ECO.border, backgroundColor: eco ? ECO.bgOn : ECO.bg }}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: eco ? ECO.dark : ECO.badge }}>
+            <MaterialCommunityIcons name="recycle" size={22} color={eco ? C.white : ECO.dark} />
+          </View>
+          <Text weight="bold" size={16} color={ECO.text} style={{ flex: 1 }}>Eco-friendly container</Text>
+          {!!item.ecoContainerCharge && <Text weight="bold" size={15} color={ECO.text}>+${item.ecoContainerCharge.toFixed(2)}</Text>}
+          <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: ECO.dark, backgroundColor: eco ? ECO.dark : C.white, alignItems: 'center', justifyContent: 'center' }}>
+            {eco && <Ionicons name="checkmark" size={18} color={C.white} />}
+          </View>
+        </Pressable>
       )}
       </ScrollView>
       {/* the bottom bar: quantity (day-wise dishes) and the add button, always in reach */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: S.lg, paddingTop: S.md, paddingBottom: Math.max(insets.bottom, S.lg), backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
-        {withQuantity && !closedLabel && !soldOut && (
+        {withQuantity && !editLine && !closedLabel && !soldOut && (
           <View style={{ flexDirection: 'row', alignItems: 'center', height: 56, borderRadius: 28, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.white }}>
             <Pressable onPress={() => { tap(); setQty((q) => Math.max(1, q - 1)); }} hitSlop={6} accessibilityRole="button" accessibilityLabel="Less" style={{ width: 48, height: 56, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="remove" size={22} color={qty <= 1 ? C.faint : C.ink} />
@@ -393,7 +421,7 @@ export default function ItemSheet({
           ) : missing ? (
             <Button label={missing.label} onPress={goToMissing} />
           ) : (
-            <Button label={`Add  ·  $${total.toFixed(2)}`} onPress={submit} />
+            <Button label={`${editLine ? 'Save changes' : 'Add'}  ·  $${total.toFixed(2)}`} onPress={submit} />
           )}
         </View>
       </View>
