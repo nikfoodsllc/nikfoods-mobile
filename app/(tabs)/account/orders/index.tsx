@@ -122,7 +122,7 @@ export default function Orders() {
                 </View>
                 <CreditNotice order={o} />
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: S.md }}>
-                  <Text size={13} color={C.muted}>{refunded > 0 ? `Refunded $${refunded.toFixed(2)}` : 'Total paid'}</Text>
+                  <Text size={13} color={C.muted}>{refunded > 0 ? `Refunded $${refunded.toFixed(2)}` : o.paymentStatus === 'paid' ? 'Total paid' : 'Total'}</Text>
                   <Text weight="bold" size={18}>${getNetTotal(o).toFixed(2)}</Text>
                 </View>
               </Card>
