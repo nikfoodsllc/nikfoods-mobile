@@ -298,7 +298,7 @@ export default function ItemSheet({
         <View style={{ marginTop: S.xl }} onLayout={(e) => { sectionY.current.spice = e.nativeEvent.layout.y; }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <Text weight="bold" size={16} style={{ marginBottom: S.sm }}>Spice level</Text>
-            <Text size={13} weight={showMissing && needSpice ? 'bold' : 'regular'} color={C.red}>{showMissing && needSpice ? 'Pick one' : 'Required'}</Text>
+            <Text size={13} weight={showMissing && needSpice ? 'bold' : 'regular'} color={needSpice ? C.red : C.muted}>{showMissing && needSpice ? 'Pick one' : 'Required'}</Text>
           </View>
           {spiceLevels.map((level) => {
             const dots = SPICE_DOTS[normalizeSpiceLevelKey(level)] ?? 0;
@@ -348,7 +348,7 @@ export default function ItemSheet({
                   <View key={p.option._id} style={{ marginTop: S.sm }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: S.xs }}>
                       <Text weight="semibold" size={14}>{`${p.option.item?.name ?? 'Item'} spice`}</Text>
-                      <Text size={13} weight={showMissing && missingItemSpice?.option._id === p.option._id ? 'bold' : 'regular'} color={C.red}>{showMissing && missingItemSpice?.option._id === p.option._id ? 'Pick one' : 'Required'}</Text>
+                      <Text size={13} weight={showMissing && missingItemSpice?.option._id === p.option._id ? 'bold' : 'regular'} color={p.level ? C.muted : C.red}>{showMissing && missingItemSpice?.option._id === p.option._id ? 'Pick one' : 'Required'}</Text>
                     </View>
                     <SpicePills levels={p.levels} selected={p.level ?? ''} onPick={(level) => setCombo((prev) => withOptionSpice(prev, p.section._id ?? '', p.option._id ?? '', level))} />
                   </View>
@@ -357,7 +357,7 @@ export default function ItemSheet({
                   <View style={{ marginTop: S.sm }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: S.xs }}>
                       <Text weight="semibold" size={14}>Spice level</Text>
-                      <Text size={13} weight={showMissing && missingSpiceSection?._id === section._id ? 'bold' : 'regular'} color={C.red}>{showMissing && missingSpiceSection?._id === section._id ? 'Pick one' : 'Required'}</Text>
+                      <Text size={13} weight={showMissing && missingSpiceSection?._id === section._id ? 'bold' : 'regular'} color={getSectionSpice(combo, section._id) ? C.muted : C.red}>{showMissing && missingSpiceSection?._id === section._id ? 'Pick one' : 'Required'}</Text>
                     </View>
                     <SpicePills levels={spiceLevels} selected={getSectionSpice(combo, section._id) ?? ''} onPick={(level) => setCombo((prev) => withSectionSpice(prev, section._id, level))} />
                   </View>

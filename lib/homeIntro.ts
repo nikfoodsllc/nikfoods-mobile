@@ -75,6 +75,8 @@ export function greeting(rawIntro: string, firstName: string): { custom: Greetin
     if (/^\{name\}$/i.test(chunk)) parts.push({ text: name, isName: true });
     else if (chunk) parts.push({ text: chunk, isName: false });
   });
+  // the name started the sentence ("{name}, happy Diwali"): without it the sentence still starts with a capital ("Happy Diwali")
+  if (!name && parts[0]) parts[0] = { ...parts[0], text: parts[0].text.charAt(0).toUpperCase() + parts[0].text.slice(1) };
   const joined = parts.map((p) => p.text).join('').replace(/\s+/g, ' ').trim();
   if (!joined) return { name: name ? `${name},` : 'Welcome,', question: USUAL_QUESTION };
   return { custom: parts };

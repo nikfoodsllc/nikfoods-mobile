@@ -17,7 +17,7 @@ import { SMS_CONSENT_LABEL, SMS_CONSENT_SMALL_PRINT } from '@/lib/smsConsent';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useApiClient } from '@/hooks/useApiClient';
-import { cartTotalsWithTip, cleanTipText, MAX_TIP_AMOUNT, parseTipText } from '@/lib/checkoutTotals';
+import { cartTotalsWithTip, cleanTipText, MAX_TIP_AMOUNT, parseTipText, percentTip } from '@/lib/checkoutTotals';
 import { closedItemsNotice, outOfStockNotice, parseClosedItems, parseOutOfStock } from '@/lib/closedDaysNotice';
 import { emptyCartEverywhere } from '@/lib/cartSync';
 import * as localCart from '@/lib/localStorageCart';
@@ -152,7 +152,7 @@ export default function Checkout() {
     })();
   }, [user, authenticatedFetch]);
 
-  const tipAmount = customTip !== null ? customTip : cart ? (cart.subtotal * tipPct) / 100 : 0;
+  const tipAmount = customTip !== null ? customTip : cart ? percentTip(cart.subtotal, tipPct) : 0;
   const localCredit = useMemo(
     () => (useCredit && creditBalance > 0 && cart && !cart.appliedCoupon?.discountAmount ? planCreditForOrder({ subtotal: cart.subtotal, deliveryFee: cart.deliveryFee, tip: tipAmount, balanceCents: toCents(creditBalance), region: getDefaultFeeRegion() }) : null),
     [useCredit, creditBalance, cart, tipAmount]
@@ -520,7 +520,7 @@ export default function Checkout() {
                 return (
                   <Pressable key={p} disabled={tipLocked} onPress={() => { tap(); setTipPct(p); setTipText(''); }} accessibilityRole="button" accessibilityLabel={p === 0 ? 'No tip' : `${p} percent tip`} style={{ flex: 1, height: 58, borderRadius: R.md, borderWidth: 1.5, borderColor: on ? C.brand : C.line, backgroundColor: on ? C.cream : C.white, alignItems: 'center', justifyContent: 'center' }}>
                     <Text weight="bold" size={16}>{p === 0 ? 'None' : `${p}%`}</Text>
-                    {p > 0 && <Text size={12} color={C.muted}>${((cart.subtotal * p) / 100).toFixed(2)}</Text>}
+                    {p > 0 && <Text size={12} color={C.muted}>${percentTip(cart.subtotal, p).toFixed(2)}</Text>}
                   </Pressable>
                 );
               })}

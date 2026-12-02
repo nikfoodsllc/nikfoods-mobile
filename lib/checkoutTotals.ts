@@ -18,14 +18,24 @@ export function cleanTipText(raw: string): string {
   return (rest.length > 0 ? `${whole}.${rest.join('').slice(0, 2)}` : whole).slice(0, 7);
 }
 
+/**
+ * A percentage tip in dollars, rounded to cents EXACTLY like the server (the website's lib/orderHelpers calculateTipAmount), so the
+ * total on screen, the Pay button and the card charge always agree (15% of $59.50 is $8.925: the server charges $8.93).
+ */
+export function percentTip(subtotal: number, tipPercentage: number): number {
+  return Number(((subtotal * tipPercentage) / 100).toFixed(2));
+}
+
 /** `customTip` (dollars) replaces the percentage when set. */
 export function cartTotalsWithTip(cart: Cart, tipPercentage: number, credited: { platformFee: number; tax: number; total: number } | null, customTip: number | null = null) {
   const subtotal = cart.subtotal;
   const platformFee = credited ? credited.platformFee : cart.platformFee;
   const deliveryFee = cart.deliveryFee;
   const tax = credited ? credited.tax : cart.tax;
-  const tip = customTip !== null ? customTip : (subtotal * tipPercentage) / 100;
+  const tip = customTip !== null ? customTip : percentTip(subtotal, tipPercentage);
   const discount = cart.appliedCoupon?.discountAmount || 0;
-  const total = subtotal + platformFee + deliveryFee + tax + tip - discount;
+  // added in cents, so floating point can never move the total by a cent
+  const cents = (n: number) => Math.round(n * 100 + 1e-9);
+  const total = (cents(subtotal) + cents(platformFee) + cents(deliveryFee) + cents(tax) + cents(tip) - cents(discount)) / 100;
   return { subtotal, platformFee, deliveryFee, tax, tip, discount, total };
 }

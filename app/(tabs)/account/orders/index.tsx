@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CreditNotice from '@/components/CreditNotice';
-import { deliveryOf, StatusChip } from '@/components/OrderParts';
+import { itemsText, orderDayLabel, StatusChip } from '@/components/OrderParts';
 import SearchField from '@/components/SearchField';
 import { Button, Card, Text } from '@/components/ui';
 import { C, S } from '@/constants/theme';
@@ -109,14 +109,14 @@ export default function Orders() {
               <Card>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.md }}>
                   <Text weight="bold" size={15} numberOfLines={1} style={{ flex: 1 }}>{o.orderId.startsWith('#') ? o.orderId : `#${o.orderId}`}</Text>
-                  <StatusChip status={o.status} />
+                  <StatusChip status={o.status} paymentStatus={o.paymentStatus} />
                 </View>
                 <Text size={13} color={C.muted} style={{ marginTop: 2 }}>{o.createdAt ? formatOrderDate(o.createdAt) : ''}</Text>
                 <View style={{ marginTop: S.md, gap: 4 }}>
                   {o.items.map((d, i) => (
                     <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text size={14} color={C.body}>{deliveryOf(d)}</Text>
-                      <Text size={14} color={C.muted}>{d.items.reduce((n, it) => n + it.quantity, 0)} items</Text>
+                      <Text size={14} color={C.body}>{orderDayLabel(d)}</Text>
+                      <Text size={14} color={C.muted}>{itemsText(d.items.reduce((n, it) => n + it.quantity, 0))}</Text>
                     </View>
                   ))}
                 </View>

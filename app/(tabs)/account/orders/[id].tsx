@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import CreditNotice from '@/components/CreditNotice';
 import DeliveryTracker, { Tracking } from '@/components/DeliveryTracker';
-import { deliveryOf, ItemRow, StatusChip } from '@/components/OrderParts';
+import { ItemRow, orderDayLabel, StatusChip } from '@/components/OrderParts';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Divider, Text } from '@/components/ui';
 import { C, S } from '@/constants/theme';
@@ -78,7 +78,7 @@ export default function OrderDetail() {
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.md }}>
             <Text weight="bold" size={17} numberOfLines={1} style={{ flex: 1 }}>{order.orderId.startsWith('#') ? order.orderId : `#${order.orderId}`}</Text>
-            <StatusChip status={order.status} />
+            <StatusChip status={order.status} paymentStatus={order.paymentStatus} />
           </View>
           <Text size={13} color={C.muted} style={{ marginTop: 2 }}>{order.createdAt ? formatOrderDate(order.createdAt) : ''}</Text>
           <CreditNotice order={order} />
@@ -89,7 +89,7 @@ export default function OrderDetail() {
         {order.items.map((d, i) => (
           <Card key={i}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
-              <Text weight="bold" size={15} color={C.brandDark}>Delivery {deliveryOf(d)}</Text>
+              <Text weight="bold" size={15} color={C.brandDark}>{orderDayLabel(d)}</Text>
               {/* the day the driver has finished gets a tick, so an order with several days shows which ones are done */}
               {track?.state === 'delivered' && !!track.date && String(d.actualDeliveryDate || d.deliveryDate).slice(0, 10) === track.date && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

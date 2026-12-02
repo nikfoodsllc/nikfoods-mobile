@@ -16,9 +16,12 @@ export default function ChatFab() {
   const path = usePathname();
   const { itemCount } = useCart();
   const insets = useSafeAreaInsets();
+  // not on the pages whose totals sit at the bottom (it covered "Total" and "To pay"); an order's page has its own help button
+  const hidden = path === '/cart/checkout' || path === '/cart/checkout-success' || /^\/account\/orders\/[^/]+$/.test(path);
   const cartBar = itemCount > 0 && (path === '/' || path.startsWith('/menu') || path === '/cart');
   const actionBar = path === '/cart/checkout' || path === '/account/addresses';
   const bottom = Math.max(insets.bottom, 8) + TAB_BAR_GAP - 8 + TAB_BAR_HEIGHT + 10 + (cartBar ? 68 : actionBar ? 84 : 0);
+  if (hidden) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, bottom }}>
       <Pressable
