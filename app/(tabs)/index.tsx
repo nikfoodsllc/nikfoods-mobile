@@ -133,7 +133,7 @@ export default function Home() {
               <Card>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.md }}>
                   <Eyebrow color={C.muted}>Your next delivery</Eyebrow>
-                  <StatusChip status={next.status} />
+                  <StatusChip status={next.status} paymentStatus={next.paymentStatus} />
                 </View>
                 <Text weight="display" size={34} style={{ marginTop: 6 }}>{deliveryOf(nextDay)}</Text>
                 <Text size={14} color={C.muted} style={{ marginTop: 2 }}>{next.items.reduce((n, d) => n + d.items.reduce((m, it) => m + it.quantity, 0), 0)} items</Text>

@@ -7,14 +7,19 @@ import { getStatusColor, getStatusLabel } from '@/lib/orderHelpers';
 import { formatSpiceLevel } from '@/utils/formatters';
 import { getOptionSpice, getSectionSpice } from '@/lib/comboSpice';
 
-export function StatusChip({ status }: { status: Order['status'] }) {
-  const color = getStatusColor(status);
+/** An order that was never paid (a checkout left, or a card that failed) says Failed in red, like the website's order list. */
+export function StatusChip({ status, paymentStatus }: { status: Order['status']; paymentStatus?: Order['paymentStatus'] }) {
+  const unpaid = status === 'pending' && paymentStatus === 'unpaid';
+  const color = unpaid ? '#EF4444' : getStatusColor(status);
   return (
     <View style={{ paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: `${color}1A`, alignItems: 'center', justifyContent: 'center' }}>
-      <Text weight="bold" size={12} color={color}>{getStatusLabel(status)}</Text>
+      <Text weight="bold" size={12} color={color}>{unpaid ? 'Failed' : getStatusLabel(status)}</Text>
     </View>
   );
 }
+
+/** "1 item", "3 items" */
+export const itemsText = (n: number): string => `${n} ${n === 1 ? 'item' : 'items'}`;
 
 /** "Wed, Oct 21" from a stored date (date-only strings are not shifted by the time zone). */
 export function dayLabel(value: Date | string | undefined): string {
@@ -27,6 +32,16 @@ export function dayLabel(value: Date | string | undefined): string {
 
 export function deliveryOf(day: OrderDay): string {
   return dayLabel(day.actualDeliveryDate || day.deliveryDate);
+}
+
+/**
+ * The day an order's items were picked for, and where they are delivered when that is another day (a day under the minimum travels
+ * with a later one): "Thu, Dec 3 · delivered Fri, Dec 4". Otherwise just the delivery day.
+ */
+export function orderDayLabel(day: OrderDay): string {
+  const picked = dayLabel(day.deliveryDate);
+  const delivered = deliveryOf(day);
+  return day.actualDeliveryDate && picked && picked !== delivered ? `${picked} · delivered ${delivered}` : delivered;
 }
 
 export function itemLines(item: OrderDayItem): string[] {

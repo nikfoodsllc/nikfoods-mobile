@@ -98,7 +98,8 @@ export default function CartScreen() {
   const canCheckout = Boolean(cart.canCheckout && hasAddress);
   // when a day already says what is missing ("Add $15.00 worth of items"), the same words are not repeated at the bottom
   const needsMore = cart.days.some((d) => /min/i.test(d.deliveryMessage?.message ?? '')) || /minimum/i.test(message);
-  const dayExplains = notes.some((n) => n?.showBar) || cart.days.some((d) => d.deliveryMessage && d.deliveryMessage.type !== 'success');
+  // a day card that explains the minimum (only with 2+ days); otherwise the message under the totals says it
+  const dayExplains = notes.some((n) => n?.showBar);
   const confirmRemove = (id: string, name: string) =>
     Alert.alert('Remove from cart?', name, [
       { text: 'Cancel', style: 'cancel' },

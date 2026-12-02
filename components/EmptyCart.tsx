@@ -62,7 +62,7 @@ export default function EmptyCart({ onOrder }: { onOrder: () => void }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: S.xxl, gap: S.sm }}>
       <Samosa />
-      <Text weight="display" size={38} style={{ marginTop: S.md, textAlign: 'center' }}>Your cart is empty</Text>
+      <Text weight="display" size={38} style={{ marginTop: S.md, textAlign: 'center', lineHeight: 44 }}>Your cart is empty</Text>
       <Text size={16} color={C.muted} style={{ textAlign: 'center' }}>It&apos;s lonely in here.</Text>
       <Button label="Order now" onPress={onOrder} style={{ marginTop: S.lg, alignSelf: 'stretch' }} />
     </View>
