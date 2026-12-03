@@ -29,7 +29,6 @@ export default function Signup() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [privacy, setPrivacy] = useState(false);
-  const [notify, setNotify] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +50,7 @@ export default function Signup() {
       const response = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName: `${firstName} ${lastName}`.trim(), email: email.trim(), password, phone: phone.replace(/\D/g, ''), acceptPrivacyPolicy: privacy, acceptNotifications: notify }),
+        body: JSON.stringify({ fullName: `${firstName} ${lastName}`.trim(), email: email.trim(), password, phone: phone.replace(/\D/g, ''), acceptPrivacyPolicy: privacy }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -83,9 +82,6 @@ export default function Signup() {
           I accept the <Text size={14} weight="semibold" color={C.brandDark} onPress={() => Linking.openURL(`${SITE_URL}/privacy`)}>Privacy Policy</Text> and <Text size={14} weight="semibold" color={C.brandDark} onPress={() => Linking.openURL(`${SITE_URL}/terms`)}>Terms</Text>
         </Text>
         {!!errors.privacy && <Text size={13} color={C.red} style={{ marginTop: 4 }}>{errors.privacy}</Text>}
-      </Check>
-      <Check on={notify} onPress={() => setNotify((v) => !v)}>
-        <Text size={14} color={C.body}>Send me menu and order updates</Text>
       </Check>
       {!!errors.general && (
         <View style={{ padding: 12, borderRadius: 12, backgroundColor: C.redBg, marginBottom: 16 }}>

@@ -9,7 +9,6 @@ import CartBar from '@/components/CartBar';
 import ChefsPick from '@/components/ChefsPick';
 import DeliveryTracker from '@/components/DeliveryTracker';
 import HomeBanners from '@/components/HomeBanners';
-import MenuSubscribe from '@/components/MenuSubscribe';
 import UpdateBanner from '@/components/UpdateBanner';
 import { deliveryOf, StatusChip } from '@/components/OrderParts';
 import Reveal from '@/components/Reveal';
@@ -142,10 +141,6 @@ export default function Home() {
             <DeliveryTracker orderId={next.orderId} />
           </Reveal>
         )}
-
-        <Reveal index={5}>
-          <MenuSubscribe />
-        </Reveal>
 
         {!user && <Button label="Log in / Sign up" variant="outline" onPress={() => router.push('/login')} />}
 
