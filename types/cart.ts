@@ -57,6 +57,8 @@ export interface CartItem {
   notes?: string;
   /** Flat or day-wise item, when known (admin-entered orders); otherwise the server works it out from the menu. */
   listingType?: 'flat' | 'day-wise';
+  /** 'upsell' when the customer added it on the checkout "Room for one more?" screen (shown to admins only) */
+  addedFrom?: 'upsell';
   /** Admin-entered orders: the menu price of one item when the admin typed another price */
   priceEditedFrom?: number;
   price: number;
