@@ -16,6 +16,8 @@ export interface FoodItem {
   available: boolean;
   /** Chef's Pick: marked in the admin; shown in the Chef's Pick row on Home */
   chefsPick?: boolean;
+  /** offered at checkout ("Room for one more?") when not already in the cart */
+  upsell?: boolean;
   /** the item has a special instructions box (set in the admin; off unless Yes) */
   allowInstructions?: boolean;
   /** the order limit was reached: the item shows Out of stock and cannot be ordered (available is false too) */
