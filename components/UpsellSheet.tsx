@@ -72,7 +72,7 @@ export default function UpsellSheet({ ready }: { ready: boolean }) {
   const addedCount = picks.filter(anyAdded).length;
 
   const addOne = (p: UpsellPick) => {
-    localCart.addItem(p.day as DayType, p.date, p.item as unknown as FoodItem, 1, ecoPreselected(p.item as unknown as FoodItem, getEcoPreselect()));
+    localCart.addItem(p.day as DayType, p.date, p.item as unknown as FoodItem, 1, { ...ecoPreselected(p.item as unknown as FoodItem, getEcoPreselect()), addedFrom: 'upsell' });
     void after();
   };
   const change = (p: UpsellPick, delta: number) => {
@@ -87,7 +87,7 @@ export default function UpsellSheet({ ready }: { ready: boolean }) {
     const p = optionsFor;
     setOptionsFor(null);
     if (!p) return;
-    localCart.addItem(p.day as DayType, p.date, item, quantity, customizations);
+    localCart.addItem(p.day as DayType, p.date, item, quantity, { ...customizations, addedFrom: 'upsell' });
     void after();
   };
 
