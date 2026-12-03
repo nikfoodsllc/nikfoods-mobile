@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Text } from '@/components/ui';
-import { C, S } from '@/constants/theme';
+import { C, CONTENT_MAX, S } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { CRISP_BASE_URL, crispPageHtml, isCrispUrl } from '@/lib/crisp';
 
@@ -19,7 +19,7 @@ export default function Chat() {
   const html = useRef(crispPageHtml({ name: user?.name, email: user?.email, orderId: typeof order === 'string' ? order : undefined })).current;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: C.white }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', flex: 1, backgroundColor: C.white }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.md }}>
         <Text weight="bold" size={22} style={{ flex: 1 }}>Chat with us</Text>
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close chat" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>

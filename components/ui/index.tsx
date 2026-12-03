@@ -17,7 +17,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, FONT, R, S, shadowSm } from '@/constants/theme';
+import { C, CONTENT_MAX, FONT, R, S, shadowSm } from '@/constants/theme';
 
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'display' | 'displayMedium';
 /** Larger iPhone text sizes are respected, but only up to 130%, so headers and buttons never break apart. */
@@ -216,6 +216,9 @@ export function Sheet({
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
         <View
           style={{
+            width: '100%',
+            maxWidth: CONTENT_MAX,
+            alignSelf: 'center',
             backgroundColor: C.white,
             borderTopLeftRadius: 32,
             borderTopRightRadius: 32,
@@ -244,6 +247,11 @@ export function Sheet({
       </KeyboardAvoidingView>
     </Modal>
   );
+}
+
+/** The app's centered column: full width on a phone, CONTENT_MAX wide in the middle of an iPad. */
+export function Column({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ flex: 1, width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center' }, style]}>{children}</View>;
 }
 
 export function Screen({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {

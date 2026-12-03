@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Text, tap } from '@/components/ui';
 import type { SharedValue } from 'react-native-reanimated';
-import { C, S, shadow } from '@/constants/theme';
+import { C, CONTENT_MAX, S, shadow } from '@/constants/theme';
 
 // The banners the admin sets up (Food Catalog > Banners): the same list the website shows. Each picture keeps its own shape, so the
 // strip is as tall as the picture on show. With no banners nothing is drawn.
@@ -31,7 +31,7 @@ const RADIUS = 20; // gentle corners: a rounder frame cut into the corners of th
 // `scrollY` is still passed by Home; the picture no longer drifts with it, so its whole edge stays visible.
 export default function HomeBanners(_props: { scrollY?: SharedValue<number> }) {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const width = Math.min(useWindowDimensions().width, CONTENT_MAX);
   const [banners, setBanners] = useState<Banner[]>(cached ?? []);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const [index, setIndex] = useState(0);

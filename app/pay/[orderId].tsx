@@ -8,7 +8,7 @@ import Field from '@/components/Field';
 import { useToast } from '@/components/Toast';
 import { Button, Card, Divider, Sheet, Text, tap } from '@/components/ui';
 import { APP_SCHEME } from '@/constants/config';
-import { C, S } from '@/constants/theme';
+import { C, CONTENT_MAX, S } from '@/constants/theme';
 import { hasAmount, taxesAndFeesOf, TAXES_FEES_TEXT } from '@/lib/orderTotalsDisplay';
 
 /**
@@ -279,7 +279,7 @@ export default function PayLink() {
 
   const showPay = data?.state === 'pay' && !justPaid;
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.surface }}>
+    <SafeAreaView edges={['top']} style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', flex: 1, backgroundColor: C.surface }}>
       {top}
       {content}
       {showPay && data && (
