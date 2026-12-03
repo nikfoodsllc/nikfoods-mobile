@@ -1,3 +1,4 @@
+import UpsellSheet, { resetUpsellSeen } from '@/components/UpsellSheet';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -334,6 +335,7 @@ export default function Checkout() {
 
   const finish = async (id: string) => {
     done.current = true;
+    resetUpsellSeen();
     await emptyCartEverywhere();
     await refreshCart();
     router.replace({ pathname: '/cart/checkout-success', params: { orderId: id } });
@@ -453,6 +455,8 @@ export default function Checkout() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.surface }}>
+      {/* "Room for one more?": upsell dishes not in the cart, once per app session */}
+      <UpsellSheet ready={!cartLoading} />
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: S.lg, paddingVertical: S.md, backgroundColor: C.surface }}>
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="chevron-back" size={22} color={C.text} />
