@@ -8,6 +8,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppLock from '@/components/AppLock';
 import PushBridge from '@/components/PushBridge';
@@ -15,6 +16,7 @@ import StockLimitBridge from '@/components/StockLimitBridge';
 import { ToastProvider } from '@/components/Toast';
 import { APP_SCHEME, APPLE_MERCHANT_ID, STRIPE_PUBLISHABLE_KEY } from '@/constants/config';
 import { C } from '@/constants/theme';
+import { Column } from '@/components/ui';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { CartProvider } from '@/contexts/CartContext';
 import { routeForIncomingLink } from '@/lib/deepLink';
@@ -95,6 +97,9 @@ function Nav() {
     <>
       <PushBridge />
       <StatusBar style="dark" />
+      {/* iPad: the whole app is one centered column (the phone layout), with the page colour either side */}
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Column>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="login" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -104,6 +109,8 @@ function Nav() {
         <Stack.Screen name="pay/[orderId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="web" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack>
+      </Column>
+      </View>
     </>
   );
 }

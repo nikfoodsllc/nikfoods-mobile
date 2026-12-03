@@ -59,5 +59,7 @@ export const shadowSm = Platform.select({
 }) as object;
 
 /** Space the floating tab bar takes at the bottom of every tab screen (pill height + its gap), before the home-indicator inset. */
+/** On an iPad (or any wide window) the app is one centered column this wide, like the phone layout, instead of stretching edge to edge. */
+export const CONTENT_MAX = 720;
 export const TAB_BAR_HEIGHT = 64;
 export const TAB_BAR_GAP = 10;

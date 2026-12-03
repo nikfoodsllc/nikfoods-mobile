@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { C, R, S } from '@/constants/theme';
+import { C, CONTENT_MAX, R, S } from '@/constants/theme';
 import { Button, Text, VegDot, tap } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { FoodItem, ComboSection } from '@/types/food';
@@ -246,6 +246,8 @@ export default function ItemSheet({
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
     {/* the insets come from the app's root: a Modal is a separate window and cannot measure them itself */}
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
+    {/* on an iPad the page is the app's centered column */}
+    <View style={{ flex: 1, width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center' }}>
       {/* the page's top bar: close, and the dish's name once it has scrolled out of sight (so you always know what you are choosing for) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: S.sm, minHeight: 56 }}>
         <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line }}>
@@ -425,6 +427,7 @@ export default function ItemSheet({
           )}
         </View>
       </View>
+    </View>
     </View>
     </Modal>
   );
