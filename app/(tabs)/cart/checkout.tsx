@@ -62,7 +62,12 @@ export default function Checkout() {
   const [creditLoaded, setCreditLoaded] = useState(false);
   const [useCredit, setUseCredit] = useState(true);
   const [serverCredit, setServerCredit] = useState<{ applied: number; covered: boolean; platformFee?: number; tax?: number; total?: number } | null>(null);
-  const [intentId, setIntentId] = useState<string | null>(null);
+  // the card payment set up for this checkout. Kept in a ref (not state) so a call made right after another one sees it at once:
+  // two calls at the same moment used to set up two payments, and the order could keep one while the customer was charged on the other.
+  const intentRef = useRef<string | null>(null);
+  const setIntentId = (id: string | null) => {
+    intentRef.current = id;
+  };
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [paidByCredit, setPaidByCredit] = useState(false);
@@ -197,8 +202,25 @@ export default function Checkout() {
   const secretRef = useRef<string | null>(null);
 
   // ---- payment session (same endpoint as the website's checkout) ----
+  // one payment request at a time: a call made while another is running waits for it, then reuses the payment it set up
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
   const prepare = useCallback(async (): Promise<boolean> => {
+    while (inFlightRef.current) {
+      await inFlightRef.current.catch(() => false);
+    }
+    const run = prepareOnce();
+    inFlightRef.current = run;
+    try {
+      return await run;
+    } finally {
+      if (inFlightRef.current === run) inFlightRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, authenticatedFetch, tipPct, customTip, useCredit, creditBalance, orderId, handleClosed]);
+
+  const prepareOnce = async (): Promise<boolean> => {
     if (!cart || cart.days.length === 0) return false;
+    const intentId = intentRef.current;
     setPreparing(true);
     try {
       const r = await authenticatedFetch('/api/checkout/payment-intent', {
@@ -234,7 +256,7 @@ export default function Checkout() {
     } finally {
       setPreparing(false);
     }
-  }, [cart, authenticatedFetch, tipPct, customTip, intentId, useCredit, creditBalance, orderId, handleClosed]);
+  };
 
   const prepareRef = useRef(prepare);
   prepareRef.current = prepare;
@@ -273,7 +295,7 @@ export default function Checkout() {
         storeCountry: currentStoreCountry(),
         paymentMethod: 'Credit Card',
         currency: 'usd',
-        paymentIntentId: intentId ?? undefined,
+        paymentIntentId: intentRef.current ?? undefined,
         deliveryInstructions: cleanInstructions(instructions),
         useStoreCredit: useCredit && creditBalance > 0,
         smsOptIn: smsChecked && !smsAlreadyOn ? true : undefined,
@@ -288,7 +310,7 @@ export default function Checkout() {
         return null;
       }
       const msg = data.error || 'Failed to create order';
-      reportPaymentError({ stage: 'create_order', message: msg, paymentIntentId: intentId });
+      reportPaymentError({ stage: 'create_order', message: msg, paymentIntentId: intentRef.current });
       setBanner(msg);
       return null;
     }
